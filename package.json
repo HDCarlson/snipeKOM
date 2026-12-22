@@ -1,0 +1,12 @@
+{
+  "name": "snipekom",
+  "private": true,
+  "type": "module",
+  "description": "Find the Strava running segments (KOM/QOM) you can take, from your PBs and the segment's elevation.",
+  "scripts": {
+    "dev": "node dev-server.mjs",
+    "test": "node --test \"api/test/*.test.mjs\"",
+    "spike": "node spike/spike.mjs"
+  },
+  "engines": { "node": ">=22" }
+}

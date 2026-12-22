@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>10 Hit list: playful board</title>
+<meta name="description" content="Friendly and gamified: segments sorted into columns (Take it now / One good day / Train for it / Long shots), chunky rounded cards, a progress strip, and a mint + coral palette. Feels like a to-do list you want to clear.">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #fff8f0; --ink: #2d2a32; --ink2: #7a7380; --mint: #2ec4a6; --lime: #9bd34a; --sun: #ffb83d; --coral: #ff6b6b; --card: #fff; --line: #f1e6da; --or: #ff6a1f; }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--bg); font-family: Nunito, sans-serif; color: var(--ink); height: 100vh; overflow: hidden; display: flex; flex-direction: column; }
+  header { display: flex; align-items: center; gap: 18px; padding: 16px 24px; }
+  .brand { display: flex; align-items: center; gap: 8px; }
+  .prog { flex: 1; max-width: 520px; background: #fff; border-radius: 18px; padding: 10px 16px; box-shadow: 0 3px 0 var(--line); }
+  .prog .t { display: flex; justify-content: space-between; font-weight: 800; font-size: 14px; } .prog .t span:last-child { color: var(--ink2); font-weight: 700; }
+  .prog .b { height: 12px; border-radius: 6px; background: #f3ece4; margin-top: 7px; overflow: hidden; display: flex; } .prog .b i { display: block; height: 100%; }
+  .grow { flex: 1; }
+  .btn { background: var(--or); color: #fff; font-weight: 900; padding: 11px 18px; border-radius: 14px; box-shadow: 0 4px 0 #c94d10; }
+  .chip { background: #fff; padding: 9px 14px; border-radius: 14px; font-weight: 800; box-shadow: 0 3px 0 var(--line); }
+  main { flex: 1; display: grid; grid-template-columns: 360px 1fr; gap: 18px; padding: 0 24px 22px; min-height: 0; }
+  .mapbox { background: #fff; border-radius: 24px; padding: 8px; box-shadow: 0 4px 0 var(--line); display: flex; flex-direction: column; }
+  #map { flex: 1; border-radius: 18px; }
+  .mapbox .cap { padding: 10px 8px 4px; font-weight: 700; font-size: 14px; color: var(--ink2); } .mapbox .cap b { color: var(--ink); }
+  .board { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; min-height: 0; }
+  .col { background: rgba(255,255,255,.55); border-radius: 22px; padding: 12px; display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow: hidden; }
+  .col h2 { font-size: 16px; font-weight: 900; display: flex; align-items: center; gap: 8px; padding: 2px 4px; } .col h2 .ct { margin-left: auto; background: #fff; border-radius: 10px; padding: 1px 9px; font-size: 13px; color: var(--ink2); }
+  .col h2 i { width: 12px; height: 12px; border-radius: 4px; }
+  .card { background: var(--card); border-radius: 18px; padding: 12px 14px; box-shadow: 0 4px 0 var(--line); border: 2px solid transparent; }
+  .card.star { border-color: var(--mint); }
+  .card h3 { font-size: 16px; font-weight: 900; line-height: 1.2; } .card .m { color: var(--ink2); font-size: 13px; font-weight: 700; margin-top: 2px; }
+  .card .row { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; }
+  .card .t { font-weight: 900; font-size: 18px; } .card .t small { font-size: 12px; color: var(--ink2); font-weight: 700; }
+  .card .g { font-weight: 900; font-size: 13px; padding: 4px 9px; border-radius: 10px; }
+  .tags { display: flex; gap: 6px; margin-top: 8px; } .tags span { font-size: 11.5px; font-weight: 800; padding: 3px 8px; border-radius: 8px; background: #f6efe7; color: var(--ink2); }
+  @media (max-width: 600px) {
+    body { height: auto; overflow: auto; } header { padding: 12px 14px; flex-wrap: wrap; } .prog { order: 3; flex-basis: 100%; max-width: none; } .chip { display: none; }
+    main { display: block; padding: 0 14px 20px; } .mapbox { height: 230px; margin-bottom: 14px; }
+    .board { display: flex; overflow: hidden; } .col { flex: 0 0 300px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <span class="brand" id="brand"></span>
+  <div class="prog"><div class="t"><span>Midtown hit list</span><span>1 of 12 claimed</span></div><div class="b" id="bar"></div></div>
+  <span class="grow"></span><span class="chip">KOM ▾</span><span class="chip">0.93 mi</span><span class="btn">Find more</span>
+</header>
+<main>
+  <div class="mapbox"><div id="map"></div><div class="cap">Searching <b>0.93 mi</b> around Georgia Tech · PBs from <b>all time</b></div></div>
+  <div class="board" id="board"></div>
+</main>
+<script type="module">
+  import { SEGMENTS, fmtTime, fmtDist, fmtGap, pct, logoMark, wordmark, makeMap } from './mock.js';
+  const cols = [
+    { k: 'now', name: 'Take it now', c: '#2ec4a6', bg: '#dcf7f1', test: (s) => s.open || s.ratio <= 1.0 || s.held },
+    { k: 'day', name: 'One good day', c: '#9bd34a', bg: '#eef8df', test: (s) => s.ratio <= 1.08 },
+    { k: 'train', name: 'Train for it', c: '#ffb83d', bg: '#fff1d6', test: (s) => s.ratio <= 1.2 },
+    { k: 'long', name: 'Long shots', c: '#ff6b6b', bg: '#ffe3e3', test: () => true },
+  ];
+  const where = (s) => cols.find((c) => c.test(s));
+  document.getElementById('brand').innerHTML = logoMark({ size: 32 }) + wordmark({ font: 'Nunito', weight: 900, size: 23 });
+  document.getElementById('bar').innerHTML = cols.map((c) => `<i style="width:${(SEGMENTS.filter((s) => where(s) === c).length / SEGMENTS.length) * 100}%;background:${c.c}"></i>`).join('');
+  document.getElementById('board').innerHTML = cols.map((c) => {
+    const items = SEGMENTS.filter((s) => where(s) === c);
+    return `<div class="col" style="background:${c.bg}80"><h2><i style="background:${c.c}"></i>${c.name}<span class="ct">${items.length}</span></h2>
+      ${items.map((s) => `<div class="card ${c.k === 'now' && !s.held ? 'star' : ''}">
+        <h3>${s.name}</h3><div class="m">${fmtDist(s.distance)} · ${s.avgGrade.toFixed(1)}%</div>
+        <div class="row"><span class="t">${fmtTime(s.predicted)} <small>${s.open ? 'no KOM yet' : `vs ${fmtTime(s.kom)}`}</small></span><span class="g" style="background:${c.bg};color:${c.k === 'day' ? '#4d7c0f' : c.k === 'train' ? '#a16207' : c.c}">${s.open ? 'Free!' : s.held ? 'Yours ✓' : fmtGap(s.gap)}</span></div>
+        ${s.pool || s.starred || s.rough ? `<div class="tags">${s.pool ? '<span>Not run yet</span>' : ''}${s.starred ? '<span>★ Starred</span>' : ''}${s.rough ? '<span>Rough estimate</span>' : ''}</div>` : ''}
+      </div>`).join('')}</div>`;
+  }).join('');
+  makeMap(document.getElementById('map'), { tiles: 'osm', palette: ['#2ec4a6', '#9bd34a', '#ffb83d', '#ff6b6b'], weight: 5, halo: '#ffffff', ring: { color: '#ff6a1f', fillOpacity: 0.06, weight: 3 }, filter: 'saturate(.6) brightness(1.05)', padding: [10, 10], mPadTL: [8, 8], mPadBR: [8, 8] });
+</script>
+</body>
+</html>

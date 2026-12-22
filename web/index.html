@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>snipeKOM: find the CRs you can take</title>
+  <meta name="description" content="Link Strava, and snipeKOM ranks the running segments on your routes from easiest to hardest KOM/QOM, using your PBs and every hill.">
+  <link rel="icon" href="logo-mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Work+Sans:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a href="/" class="brand"><img src="logo.svg" alt="snipeKOM" height="36"></a>
+    <div id="userChip" class="user-chip" hidden></div>
+  </header>
+
+  <!-- Logged out -->
+  <section id="landing" class="landing" hidden>
+    <div class="hero">
+      <img src="logo-mark.svg" alt="" class="hero-mark" width="96" height="96">
+      <h1>Find the Strava segments you can <span class="accent">actually take.</span></h1>
+      <p class="lede">snipeKOM reads your running PBs from Strava, adjusts for every hill on the segment, and ranks the segments on your routes from easiest to hardest KOM or QOM.</p>
+      <p id="loginError" class="error" hidden></p>
+      <a href="/api/auth/login" class="btn-strava">Connect with Strava</a>
+      <ul class="features">
+        <li><b>Your PBs, auto-found.</b> 400m to 10K, pulled from your runs and editable.</li>
+        <li><b>Elevation-aware.</b> Every segment's real profile is turned into a flat-effort distance.</li>
+        <li><b>Private and short-lived.</b> Only you see your data. It's deleted and Strava disconnected when you log out, close the tab, or go idle for 15 minutes.</li>
+      </ul>
+      <p class="fineprint">Covers segments on routes you've run or starred, plus segments other snipeKOM runners have found nearby (shared anonymously: no names, no times).</p>
+    </div>
+  </section>
+
+  <!-- Logged in -->
+  <main id="main" class="layout" hidden>
+    <div class="map-col">
+      <div id="map" aria-label="Map: tap to choose where to look"></div>
+      <div class="controls">
+        <div class="controls-row">
+          <button id="locateBtn" class="btn ghost" type="button">◎ Use my location</button>
+          <span id="centerLabel" class="muted">Tap the map to pick a spot</span>
+        </div>
+        <label class="range">
+          <span>Radius <output id="radiusOut"></output></span>
+          <input id="radius" type="range" min="500" max="5000" step="250" value="1500">
+        </label>
+        <button id="searchBtn" class="btn primary" type="button" disabled>Find segments</button>
+      </div>
+      <div class="legend" aria-hidden="true">
+        <h4>Within reach?</h4>
+        <div><i style="background:#2f5d3a"></i>Yes, today</div>
+        <div><i style="background:#7a9a3a"></i>A good day</div>
+        <div><i style="background:#c99a2e"></i>Needs training</div>
+        <div><i style="background:#b4512b"></i>Long shot</div>
+      </div>
+    </div>
+
+    <div class="list-col">
+      <h1 id="summary" class="headline"></h1>
+      <p id="subline" class="subline"></p>
+      <div id="pbCard" class="card pb-card"></div>
+      <div id="progress" class="card progress" hidden>
+        <div class="progress-label"><span id="progressLabel"></span></div>
+        <div class="bar"><div id="progressBar"></div></div>
+        <div id="progressText" class="muted small"></div>
+        <button id="offlineBtn" class="btn small" type="button" hidden>Enter my PBs &amp; show saved segments</button>
+      </div>
+
+      <div class="card filters">
+        <div class="seg-toggle" role="group" aria-label="Record to beat">
+          <button type="button" data-target="kom">KOM</button>
+          <button type="button" data-target="qom">QOM</button>
+        </div>
+        <label class="range compact">
+          <span>Show up to <output id="cutoffOut">110%</output> of the record</span>
+          <input id="cutoff" type="range" min="80" max="200" step="5" value="110">
+        </label>
+        <details>
+          <summary>More filters</summary>
+          <div class="filter-grid">
+            <label>Min distance <span class="unit"></span><input id="minD" type="number" min="0" step="0.1" inputmode="decimal"></label>
+            <label>Max distance <span class="unit"></span><input id="maxD" type="number" min="0" step="0.1" inputmode="decimal"></label>
+            <label>Max avg grade %<input id="maxGrade" type="number" step="0.5" inputmode="decimal"></label>
+            <label class="check"><input id="hideHeld" type="checkbox"> Hide ones I already hold</label>
+          </div>
+        </details>
+      </div>
+
+      <ol id="results" class="results"></ol>
+    </div>
+  </main>
+
+  <!-- Settings drawer -->
+  <div id="drawerBackdrop" class="backdrop" hidden></div>
+  <aside id="drawer" class="drawer" hidden aria-label="Settings">
+    <div class="drawer-head">
+      <h2>Settings</h2>
+      <button id="closeDrawer" class="icon-btn" type="button" aria-label="Close">✕</button>
+    </div>
+    <section>
+      <h3>Units</h3>
+      <div class="seg-toggle" id="unitsToggle">
+        <button type="button" data-units="imperial">Miles</button>
+        <button type="button" data-units="metric">Kilometres</button>
+      </div>
+    </section>
+    <section>
+      <h3>Shared segments</h3>
+      <label class="inline"><input type="checkbox" id="sharePool"> Share segments I find with other snipeKOM runners</label>
+      <p class="muted small">Only public segment facts (name, route, elevation, KOM time) are shared, never who found them or your times. You still see shared segments if you turn this off.</p>
+    </section>
+    <section>
+      <h3>Your PBs</h3>
+      <label class="inline">Use efforts from
+        <select id="pbWindow">
+          <option value="all">all time</option>
+          <option value="12">the last 12 months</option>
+          <option value="6">the last 6 months</option>
+          <option value="3">the last 3 months</option>
+        </select>
+      </label>
+      <p class="muted small">Type a time to override what Strava found. Untick a row to leave it out of predictions.</p>
+      <table class="pb-table">
+        <thead><tr><th>Distance</th><th>Time</th><th>From</th><th title="Use in predictions">Use</th></tr></thead>
+        <tbody id="pbRows"></tbody>
+      </table>
+      <div class="drawer-actions">
+        <button id="savePbs" class="btn primary" type="button">Save PBs</button>
+        <button id="rescanPbs" class="btn ghost" type="button">Rescan Strava</button>
+      </div>
+      <p id="pbSaveMsg" class="muted small" aria-live="polite"></p>
+    </section>
+    <section>
+      <h3>Account</h3>
+      <div class="drawer-actions">
+        <button id="logoutBtn" class="btn danger" type="button">Log out &amp; disconnect Strava</button>
+      </div>
+      <p class="muted small">snipeKOM disconnects from Strava and deletes your data when you log out, after 15 minutes idle, or shortly after you close the tab.</p>
+      <p class="muted small">Public segment facts are shared anonymously and kept at most 7 days. Record holders' names are never shown.</p>
+    </section>
+  </aside>
+
+  <footer class="footer">
+    <span class="powered">Powered by <b>Strava</b></span>
+    <span class="muted">snipeKOM is not affiliated with or endorsed by Strava. Map data © OpenStreetMap contributors.</span>
+    <a class="muted" href="privacy.html">Privacy</a>
+  </footer>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

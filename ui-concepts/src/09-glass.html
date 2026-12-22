@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>09 Night glass: satellite + frosted panels</title>
+<meta name="description" content="Moody and premium: darkened satellite imagery, frosted-glass panels, a sunset gradient (magenta to logo orange) for anything gettable, and a swipeable card rail along the bottom.">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root { --glass: rgba(16,14,28,.55); --edge: rgba(255,255,255,.14); --ink: #f4f1ff; --ink2: rgba(244,241,255,.62); --g1: #ff3d8b; --g2: #ff8a1f; }
+  * { box-sizing: border-box; margin: 0; }
+  body { font-family: Sora, sans-serif; color: var(--ink); height: 100vh; overflow: hidden; background: #000; }
+  #map { position: fixed; inset: 0; }
+  .shade { position: fixed; inset: 0; z-index: 400; pointer-events: none; background: radial-gradient(ellipse at 40% 40%, transparent 30%, rgba(8,6,20,.55) 100%); }
+  .glass { background: var(--glass); border: 1px solid var(--edge); backdrop-filter: blur(18px) saturate(1.4); border-radius: 22px; }
+  .top { position: fixed; top: 18px; left: 18px; right: 18px; z-index: 500; display: flex; gap: 12px; align-items: center; }
+  .brand { display: flex; align-items: center; gap: 8px; padding: 10px 16px; }
+  .loc { padding: 12px 18px; flex: 0 1 420px; font-size: 14px; color: var(--ink2); } .loc b { color: var(--ink); }
+  .grow { flex: 1; }
+  .seg { display: flex; padding: 5px; } .seg span { padding: 8px 16px; border-radius: 16px; font-weight: 600; font-size: 14px; color: var(--ink2); } .seg .on { background: linear-gradient(135deg, var(--g1), var(--g2)); color: #fff; }
+  .stat { position: fixed; left: 18px; top: 96px; z-index: 500; padding: 18px 20px; width: 290px; }
+  .stat h2 { font-size: 15px; font-weight: 600; color: var(--ink2); } .stat .n { font-size: 64px; font-weight: 800; line-height: 1; margin: 6px 0; background: linear-gradient(135deg, var(--g1), var(--g2)); -webkit-background-clip: text; color: transparent; }
+  .stat p { font-size: 14px; color: var(--ink2); line-height: 1.5; }
+  .stat .pbs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; } .stat .pbs span { font-size: 12px; padding: 5px 9px; border-radius: 10px; background: rgba(255,255,255,.08); } .stat .pbs b { color: #fff; }
+  .rail { position: fixed; left: 18px; right: 18px; bottom: 18px; z-index: 500; display: flex; gap: 12px; overflow: hidden; }
+  .c { flex: 0 0 250px; padding: 16px; }
+  .c.hot { background: linear-gradient(160deg, rgba(255,61,139,.55), rgba(255,138,31,.45)); border-color: rgba(255,255,255,.3); }
+  .c .r { display: flex; justify-content: space-between; font-size: 12px; color: var(--ink2); } .c .r b { color: #fff; }
+  .c h3 { font-size: 17px; font-weight: 700; margin: 8px 0 2px; } .c .m { font-size: 12.5px; color: var(--ink2); }
+  .c .big { display: flex; align-items: baseline; gap: 8px; margin-top: 12px; } .c .big b { font-size: 30px; font-weight: 800; } .c .big span { font-size: 13px; color: var(--ink2); }
+  .ring { width: 44px; height: 44px; }
+  .leaflet-control-attribution { background: rgba(0,0,0,.4) !important; color: #aaa !important; } .leaflet-container { background: #14121c; }
+  @media (max-width: 600px) {
+    .top { top: 12px; left: 12px; right: 12px; } .loc { display: none; } .stat { top: 74px; left: 12px; width: 200px; padding: 14px; } .stat .n { font-size: 44px; } .stat .pbs, .stat p { display: none; }
+    .rail { left: 12px; right: 0; bottom: 14px; } .c { flex-basis: 240px; }
+  }
+</style>
+</head>
+<body>
+<div id="map"></div><div class="shade"></div>
+<div class="top">
+  <div class="brand glass" id="brand"></div>
+  <div class="loc glass"><b>Midtown, Atlanta</b> · within 0.93 mi</div>
+  <div class="grow"></div>
+  <div class="seg glass"><span class="on">KOM</span><span>QOM</span></div>
+</div>
+<div class="stat glass"><h2>Within reach tonight</h2><div class="n">3</div><p>of 12 segments nearby. Your pace curve says you'd beat these records today.</p><div class="pbs" id="pbs"></div></div>
+<div class="rail" id="rail"></div>
+<script type="module">
+  import { SEGMENTS, PBS, fmtTime, fmtDist, fmtGap, pct, colorFor, verdict, logoMark, wordmark, makeMap } from './mock.js';
+  const pal = ['#ff3d8b', '#ff8a1f', '#c4b5fd', '#64748b'];
+  document.getElementById('brand').innerHTML = logoMark({ ring: '#ff8a1f', ink: '#f4f1ff', size: 26 }) + wordmark({ ink: '#f4f1ff', accent: '#ff8a1f', font: 'Sora', size: 18 });
+  document.getElementById('pbs').innerHTML = PBS.map((p) => `<span>${p.name} <b>${fmtTime(p.time)}</b></span>`).join('');
+  document.getElementById('rail').innerHTML = SEGMENTS.map((s, i) => {
+    const hot = s.open || s.ratio <= 1;
+    const frac = s.open ? 1 : Math.max(0.05, Math.min(1, 2 - s.ratio));
+    return `<div class="c glass ${hot && !s.held ? 'hot' : ''}">
+      <div class="r"><span>#${i + 1} · ${verdict(s)}</span><b>${s.open ? 'Open' : pct(s.ratio)}</b></div>
+      <h3>${s.name}</h3><div class="m">${fmtDist(s.distance)} · ${s.avgGrade.toFixed(1)}% grade</div>
+      <div class="big"><b>${fmtTime(s.predicted)}</b><span>${s.open ? 'no record yet' : `vs ${fmtTime(s.kom)} · ${fmtGap(s.gap)}`}</span></div>
+    </div>`;
+  }).join('');
+  makeMap(document.getElementById('map'), { tiles: 'imagery', palette: pal, weight: 5, ring: { color: '#ff8a1f', fillColor: '#ff3d8b', fillOpacity: 0.08, weight: 2 }, filter: 'brightness(.55) saturate(.7) hue-rotate(-10deg)', padTL: [330, 80], padBR: [30, 200], mPadTL: [10, 150], mPadBR: [10, 170] });
+</script>
+</body>
+</html>

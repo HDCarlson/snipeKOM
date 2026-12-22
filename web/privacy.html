@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Privacy · snipeKOM</title>
+  <link rel="icon" href="logo-mark.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Work+Sans:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    .doc { max-width: 720px; margin: 0 auto; padding: 28px 20px 48px; line-height: 1.6; }
+    .doc h1 { font-size: clamp(1.8rem, 5vw, 2.4rem); margin: 0 0 6px; }
+    .doc h2 { font-size: 1.25rem; margin: 30px 0 8px; }
+    .doc p, .doc li { color: var(--ink-2); }
+    .doc ul { padding-left: 1.2em; }
+    .doc .lede { font-size: 1.08rem; }
+    .doc table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: .92rem; }
+    .doc th, .doc td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    .doc th { font-family: var(--serif); }
+    .doc .updated { color: var(--muted); font-size: .85rem; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a href="/" class="brand"><img src="logo.svg" alt="snipeKOM" height="36"></a>
+  </header>
+
+  <main class="doc">
+    <h1>Privacy</h1>
+    <p class="updated">Last updated December 2026</p>
+    <p class="lede">snipeKOM is a small, free, non-commercial site. It reads your Strava data only to rank segments for you, keeps it briefly, and deletes it when you leave. No ads, no analytics, no tracking cookies, nothing sold or shared.</p>
+
+    <h2>What we read from Strava</h2>
+    <p>When you connect Strava, you grant read access to your profile and activities (including private ones, so your PBs and segments are complete). We use:</p>
+    <ul>
+      <li>your name, profile photo and unit preference;</li>
+      <li>your activity list and, for some runs, their best efforts and the segments they passed;</li>
+      <li>details of those segments (distance, elevation profile, the KOM/QOM <em>time</em>, and your own segment PR).</li>
+    </ul>
+    <p>We never read or show who holds a KOM/QOM. We never post to Strava or change anything in your account.</p>
+
+    <h2>How long it's kept</h2>
+    <table>
+      <tr><th>What</th><th>Kept</th></tr>
+      <tr><td>Your Strava data (activities, PBs, segments)</td><td>Deleted when you log out, close the tab (after about a minute), or are idle for 15 minutes. At most 7 days in any case.</td></tr>
+      <tr><td>Your Strava connection (access token, encrypted)</td><td>Revoked and deleted at the same moments; snipeKOM then no longer has access to your account.</td></tr>
+      <tr><td>Your settings (KOM/QOM, units, manual PB edits)</td><td>Deleted with the rest when you disconnect.</td></tr>
+      <tr><td>Login session cookie</td><td>Up to 30 days, but useless once you're disconnected.</td></tr>
+      <tr><td>A count of people who have ever used snipeKOM</td><td>Permanently. Each person is one entry holding only their <strong>initials</strong> (e.g. "AR") and a scrambled code made from their Strava ID with a secret key, so the same person isn't counted twice. The code can't be turned back into your Strava ID without the server's key. No name, photo, activity, location or date is stored with it.</td></tr>
+    </table>
+
+    <h2>Shared segment pool</h2>
+    <p>To help everyone find more segments, segments discovered on public routes are added to a shared pool for 7 days, and the fact that a segment exists (its ID and start/end points rounded to about 100 m) is remembered so it can be looked up again later. These entries contain no athlete ID, name, time or activity, and private segments are never shared. You can turn sharing off in Settings.</p>
+
+    <h2>Stored in your browser</h2>
+    <p>Your browser keeps your last search area and a copy of your PBs (so they load instantly next time). This never leaves your device except when you choose to restore your PBs. Clearing site data removes it.</p>
+
+    <h2>Year recap</h2>
+    <p>The password-protected recap at /recap follows the same rules: your activities and PRs are fetched when you open it and deleted with everything else when you disconnect. To name the cities you visited, rounded start points (about 5 km) are looked up with OpenStreetMap Nominatim; the resulting place names are cached without any link to you.</p>
+
+    <h2>Services involved</h2>
+    <ul>
+      <li><strong>Strava</strong>: the source of your data (their <a href="https://www.strava.com/legal/privacy" target="_blank" rel="noopener">privacy policy</a>).</li>
+      <li><strong>Amazon Web Services</strong>: hosting and the database (US).</li>
+      <li><strong>Esri / OpenStreetMap</strong>: map tiles, loaded by your browser.</li>
+      <li><strong>OpenStreetMap Nominatim</strong>: place names for the recap.</li>
+      <li><strong>Google Fonts</strong>: typefaces, loaded by your browser.</li>
+    </ul>
+
+    <h2>Your choices</h2>
+    <ul>
+      <li><strong>Log out</strong> at any time to disconnect Strava and delete your data immediately.</li>
+      <li>You can also revoke snipeKOM from <a href="https://www.strava.com/settings/apps" target="_blank" rel="noopener">Strava → Settings → My Apps</a>.</li>
+      <li>To have your initials removed from the user count, ask the person who shared snipeKOM with you.</li>
+    </ul>
+  </main>
+
+  <footer class="footer">
+    <span class="powered">Powered by <b>Strava</b></span>
+    <span class="muted">snipeKOM is not affiliated with or endorsed by Strava.</span>
+  </footer>
+</body>
+</html>

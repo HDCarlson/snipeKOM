@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>05 Broadcast: race-day scoreboard</title>
+<meta name="description" content="Loud sports-broadcast energy: black and signal yellow, condensed type, every segment a head-to-head scoreboard (YOU vs KOM), and a ticker of your PBs. Built to screenshot and brag about.">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow+Condensed:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+  :root { --bk: #0a0a0a; --bk2: #161616; --y: #ffd400; --w: #f5f5f0; --g: #8a8a85; --win: #00e676; --lose: #ff3b30; }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--bk); color: var(--w); font-family: 'Barlow Condensed', sans-serif; height: 100vh; overflow: hidden; display: flex; flex-direction: column; }
+  header { display: flex; align-items: stretch; height: 64px; border-bottom: 4px solid var(--y); }
+  .brand { background: var(--y); color: var(--bk); display: flex; align-items: center; gap: 10px; padding: 0 22px; font-family: 'Bebas Neue'; font-size: 30px; letter-spacing: 1px; clip-path: polygon(0 0, 100% 0, 92% 100%, 0 100%); padding-right: 44px; }
+  .live { display: flex; align-items: center; gap: 8px; padding: 0 20px; font-weight: 800; font-size: 18px; letter-spacing: 2px; } .live i { width: 10px; height: 10px; border-radius: 50%; background: var(--lose); box-shadow: 0 0 0 4px rgba(255,59,48,.25); }
+  .grow { flex: 1; }
+  .tabs { display: flex; } .tabs span { display: flex; align-items: center; padding: 0 22px; font-weight: 800; font-size: 18px; letter-spacing: 1.5px; color: var(--g); } .tabs .on { color: var(--bk); background: var(--w); }
+  main { flex: 1; display: grid; grid-template-columns: 1fr 560px; min-height: 0; }
+  .left { display: flex; flex-direction: column; padding: 20px; gap: 16px; min-height: 0; }
+  .hero { display: flex; gap: 16px; }
+  .big { background: var(--bk2); border-left: 6px solid var(--y); padding: 14px 18px; flex: 1; } .big small { color: var(--g); font-weight: 700; letter-spacing: 2px; font-size: 14px; } .big b { display: block; font-family: 'Bebas Neue'; font-size: 54px; line-height: 1; color: var(--y); }
+  #map { flex: 1; border: 2px solid #2a2a2a; }
+  .board { background: var(--bk2); border-left: 1px solid #222; overflow: auto; }
+  .bh { position: sticky; top: 0; background: var(--y); color: var(--bk); font-family: 'Bebas Neue'; font-size: 26px; letter-spacing: 1px; padding: 8px 18px; display: flex; justify-content: space-between; }
+  .m { display: grid; grid-template-columns: 50px 1fr 96px 96px; align-items: stretch; border-bottom: 2px solid var(--bk); }
+  .pos { font-family: 'Bebas Neue'; font-size: 34px; display: grid; place-items: center; background: #1f1f1f; color: var(--g); } .m:nth-child(-n+4) .pos { color: var(--y); }
+  .who { padding: 10px 14px; } .who b { font-size: 21px; font-weight: 800; text-transform: uppercase; letter-spacing: .5px; display: block; line-height: 1.1; } .who small { color: var(--g); font-size: 15px; font-weight: 500; }
+  .t { display: flex; flex-direction: column; justify-content: center; align-items: center; } .t small { font-size: 12px; font-weight: 700; letter-spacing: 2px; color: var(--g); } .t b { font-family: 'Bebas Neue'; font-size: 32px; line-height: 1; }
+  .you { background: #1c1c1c; } .you.w b { color: var(--win); } .you.l b { color: var(--w); }
+  .tick { height: 44px; background: var(--y); color: var(--bk); display: flex; align-items: center; font-weight: 800; font-size: 19px; letter-spacing: 1px; white-space: nowrap; overflow: hidden; }
+  .tick .lab { background: var(--bk); color: var(--y); height: 100%; display: flex; align-items: center; padding: 0 18px; font-family: 'Bebas Neue'; font-size: 24px; margin-right: 18px; }
+  .tick span { margin-right: 34px; } .tick span::before { content: '▲ '; color: #a38800; }
+  @media (max-width: 600px) {
+    header { height: 54px; } .tabs, .live { display: none; } .brand { font-size: 24px; }
+    main { grid-template-columns: 1fr; grid-template-rows: 250px 1fr; } .left { padding: 0; } .hero { display: none; } #map { border: 0; }
+    .m { grid-template-columns: 40px 1fr 72px 72px; } .who b { font-size: 17px; } .t b { font-size: 26px; } .pos { font-size: 26px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand" id="brand"></div>
+  <div class="live"><i></i>MIDTOWN · 0.93 MI</div>
+  <div class="grow"></div>
+  <div class="tabs"><span class="on">KOM</span><span>QOM</span><span>MY PBS</span></div>
+</header>
+<main>
+  <div class="left">
+    <div class="hero">
+      <div class="big"><small>SEGMENTS IN PLAY</small><b>12</b></div>
+      <div class="big"><small>YOU'D WIN TODAY</small><b>3</b></div>
+      <div class="big"><small>CLOSEST FIGHT</small><b>+1s</b></div>
+    </div>
+    <div id="map"></div>
+  </div>
+  <div class="board"><div class="bh"><span>HEAD TO HEAD</span><span>YOU · KOM</span></div><div id="rows"></div></div>
+</main>
+<div class="tick" id="tick"></div>
+<script type="module">
+  import { SEGMENTS, PBS, fmtTime, fmtDist, fmtGap, colorFor, logoMark, makeMap } from './mock.js';
+  const pal = ['#00e676', '#c6ff00', '#ffd400', '#ff3b30'];
+  document.getElementById('brand').innerHTML = logoMark({ ring: '#0a0a0a', ink: '#0a0a0a', flag: '#ff3b30', size: 34 }) + 'SNIPEKOM';
+  document.getElementById('rows').innerHTML = SEGMENTS.map((s, i) => `<div class="m">
+    <div class="pos">${i + 1}</div>
+    <div class="who"><b>${s.name}</b><small>${fmtDist(s.distance)} · ${s.avgGrade.toFixed(1)}% · ${s.open ? 'NO KOM — WALK IT IN' : s.held ? 'DEFENDING CHAMP' : fmtGap(s.gap)}</small></div>
+    <div class="t you ${s.open || s.ratio <= 1 ? 'w' : 'l'}"><small>YOU</small><b>${fmtTime(s.predicted)}</b></div>
+    <div class="t"><small>KOM</small><b style="color:${s.open ? '#8a8a85' : colorFor(s, pal)}">${s.open ? '—' : fmtTime(s.kom)}</b></div>
+  </div>`).join('');
+  document.getElementById('tick').innerHTML = '<div class="lab">YOUR PBS</div>' + [...PBS, ...PBS].map((p) => `<span>${p.name.toUpperCase()} ${fmtTime(p.time)}</span>`).join('');
+  makeMap(document.getElementById('map'), { tiles: 'dark', palette: pal, weight: 5, ring: { color: '#ffd400', fillOpacity: 0.05, weight: 3 }, padding: [20, 20], mPadTL: [10, 10], mPadBR: [10, 10], filter: 'grayscale(1) contrast(1.2)' });
+</script>
+</body>
+</html>

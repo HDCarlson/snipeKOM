@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>06 Editorial: the daily briefing</title>
+<meta name="description" content="Reads like a sports page: a headline that tells you the answer, the best target as the lead story with a big map, and the rest as a numbered digest. Black ink on warm white, one orange accent.">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,600;6..72,800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root { --paper: #fbfaf7; --ink: #121212; --ink2: #5c5c5c; --rule: #d9d6cf; --or: #e8550f; }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--paper); color: var(--ink); font-family: Newsreader, serif; }
+  .mast { display: flex; align-items: center; justify-content: space-between; padding: 14px 48px; border-bottom: 1px solid var(--ink); font-family: Inter, sans-serif; font-size: 12px; color: var(--ink2); }
+  .mast .brand { display: flex; align-items: center; gap: 8px; }
+  .dateline { padding: 8px 48px; border-bottom: 3px double var(--ink); font-family: Inter; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; display: flex; gap: 28px; }
+  .dateline b { color: var(--or); }
+  .page { display: grid; grid-template-columns: 1.35fr 1fr; gap: 40px; padding: 28px 48px; }
+  .kicker { font-family: Inter; font-size: 12px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--or); }
+  h1 { font-size: 52px; line-height: 1.02; font-weight: 800; letter-spacing: -1.2px; margin: 8px 0 12px; }
+  .dek { font-size: 20px; color: #333; line-height: 1.4; max-width: 640px; }
+  #map { height: 360px; margin-top: 20px; filter: grayscale(.35); }
+  .cap { font-family: Inter; font-size: 12px; color: var(--ink2); margin-top: 6px; }
+  .lead { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--ink); margin-top: 18px; }
+  .lead div { padding: 12px 14px 0 0; } .lead small { font-family: Inter; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink2); } .lead b { display: block; font-size: 34px; font-weight: 600; }
+  aside h2 { font-family: Inter; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; border-bottom: 1px solid var(--ink); padding-bottom: 8px; }
+  ol { list-style: none; padding: 0; }
+  li { display: grid; grid-template-columns: 36px 1fr auto; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--rule); align-items: baseline; }
+  li .n { font-size: 28px; font-weight: 800; color: var(--rule); line-height: 1; } li:nth-child(-n+3) .n { color: var(--or); }
+  li h3 { font-size: 20px; font-weight: 600; line-height: 1.15; } li p { font-size: 15px; color: var(--ink2); margin-top: 2px; }
+  li .v { font-family: Inter; font-size: 13px; font-weight: 600; text-align: right; } li .v small { display: block; font-weight: 400; color: var(--ink2); }
+  .pbs { margin-top: 20px; font-size: 15px; color: #333; border-top: 1px solid var(--ink); padding-top: 10px; } .pbs b { font-family: Inter; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; display: block; margin-bottom: 4px; }
+  @media (max-width: 600px) {
+    .mast, .dateline { padding: 10px 18px; } .dateline span:nth-child(n+3) { display: none; }
+    .page { grid-template-columns: 1fr; padding: 18px; gap: 24px; } h1 { font-size: 34px; } .dek { font-size: 17px; } #map { height: 230px; } .lead b { font-size: 26px; }
+  }
+</style>
+</head>
+<body>
+<div class="mast"><span>Your edition · Midtown, Atlanta</span><span class="brand" id="brand"></span><span>KOM · QOM · Settings</span></div>
+<div class="dateline"><span>Monday, December 21, 2026</span><span><b>12</b> segments within 0.93 mi</span><span><b>3</b> within reach</span><span>PBs: all time</span></div>
+<div class="page">
+  <section>
+    <div class="kicker">Lead target · #2 of 12</div>
+    <h1>Tech Parkway Climb is yours to take: 7 seconds under the KOM.</h1>
+    <p class="dek">A 0.4-mile pull at 4.8%. Your mile pace, adjusted for the hill, puts you at 2:24 against a 2:31 record. Go out steady; the grade eases for the last 100 metres.</p>
+    <div id="map"></div>
+    <p class="cap">All twelve segments in the search circle, coloured by how close you are. The lead target is the heavy line.</p>
+    <div class="lead"><div><small>Record</small><b>2:31</b></div><div><small>You, predicted</small><b>2:24</b></div><div><small>Needed pace</small><b>6:20/mi</b></div></div>
+  </section>
+  <aside>
+    <h2>The rest of the list, easiest first</h2>
+    <ol id="list"></ol>
+    <div class="pbs" id="pbs"></div>
+  </aside>
+</div>
+<script type="module">
+  import { SEGMENTS, PBS, fmtTime, fmtDist, fmtGap, pct, colorFor, verdict, logoMark, wordmark, makeMap } from './mock.js';
+  const pal = ['#121212', '#4b4b4b', '#9a9a9a', '#c9c9c9'];
+  document.getElementById('brand').innerHTML = logoMark({ ring: '#e8550f', ink: '#121212', size: 24 }) + wordmark({ ink: '#121212', accent: '#e8550f', font: 'Newsreader', weight: 800, size: 24 });
+  document.getElementById('list').innerHTML = SEGMENTS.map((s, i) => [s, i]).filter(([, i]) => i !== 1).slice(0, 9).map(([s, i]) => `<li>
+    <span class="n">${i + 1}</span>
+    <div><h3>${s.name}</h3><p>${fmtDist(s.distance)}, ${s.avgGrade.toFixed(1)}% · ${s.open ? 'nobody has set a time yet' : s.held ? 'you hold it; defend it' : s.pool ? 'found by another runner' : `record ${fmtTime(s.kom)}`}</p></div>
+    <div class="v">${s.open ? 'Unclaimed' : pct(s.ratio)}<small>${s.open ? fmtTime(s.predicted) : fmtGap(s.gap)}</small></div></li>`).join('');
+  document.getElementById('pbs').innerHTML = '<b>Based on your PBs</b>' + PBS.map((p) => `${p.name} ${fmtTime(p.time)}`).join(' · ');
+  const map = makeMap(document.getElementById('map'), { tiles: 'light', palette: pal, weight: 3, opacity: 0.85, ring: { color: '#121212', fillOpacity: 0, weight: 1, dash: '3 5' }, padding: [10, 10], mPadTL: [8, 8], mPadBR: [8, 8] });
+  L.polyline(SEGMENTS[1].poly, { color: '#e8550f', weight: 8 }).addTo(map);
+</script>
+</body>
+</html>

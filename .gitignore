@@ -1,0 +1,20 @@
+node_modules/
+.env
+.env.*
+!.env.example
+spike/.token.json
+spike/report.json
+.aws-sam/
+samconfig.toml
+.data/
+
+# local year recap: Strava tokens + cached activities
+recap/.data/
+
+# planning notes and screen recordings stay local
+PLAN.md
+*.mp4
+
+# year recap: kept private (local only, not in the public repo)
+recap/
+api/test/recap.test.mjs

@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>11 Trail + routes: topo field guide with route outlines</title>
+<meta name="description" content="Concept 04 (topo map, paper cream, forest green and rust, serif headings) with the route outline from concept 03 on every card instead of the elevation profile.">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Work+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root { --paper: #f4efe4; --card: #fbf8f1; --ink: #2b2a24; --ink2: #6f6a5c; --line: #e2d9c6; --forest: #2f5d3a; --moss: #7a9a3a; --ochre: #c99a2e; --rust: #b4512b; }
+  * { box-sizing: border-box; margin: 0; }
+  body { font-family: 'Work Sans', sans-serif; background: var(--paper); color: var(--ink); height: 100vh; overflow: hidden; }
+  .app { display: grid; grid-template-columns: 520px 1fr; height: 100vh; }
+  .col { display: flex; flex-direction: column; border-right: 1px solid var(--line); min-height: 0; }
+  header { padding: 22px 26px 16px; border-bottom: 1px solid var(--line); }
+  .brand { display: flex; align-items: center; gap: 8px; }
+  h1 { font-family: Fraunces, serif; font-weight: 800; font-size: 30px; line-height: 1.1; margin-top: 16px; letter-spacing: -.5px; } h1 em { font-style: normal; color: var(--forest); }
+  .sub { color: var(--ink2); margin-top: 6px; font-size: 14px; }
+  .ctrl { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+  .ctrl span { border: 1px solid var(--line); background: var(--card); border-radius: 6px; padding: 6px 10px; font-size: 13px; font-weight: 500; } .ctrl .on { background: var(--forest); color: #f4efe4; border-color: var(--forest); }
+  .list { overflow: auto; padding: 14px 18px 18px; display: flex; flex-direction: column; gap: 12px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px 12px 12px; display: grid; grid-template-columns: 84px 1fr auto; gap: 2px 14px; align-items: center; }
+  .thumb { grid-row: 1 / 3; width: 84px; height: 68px; border-radius: 8px; background: #efe8d8; border: 1px solid var(--line); overflow: hidden; }
+  .card h3 { font-family: Fraunces, serif; font-size: 18px; font-weight: 600; } .card .m { color: var(--ink2); font-size: 13px; }
+  .grade { grid-row: 1 / 3; grid-column: 3; text-align: right; } .grade b { font-family: Fraunces, serif; font-size: 26px; font-weight: 800; } .grade small { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .1em; color: var(--ink2); }
+  .prof { grid-column: 1 / 3; margin-top: 8px; position: relative; }
+  .times { grid-column: 1 / 4; display: flex; gap: 18px; font-size: 13px; color: var(--ink2); border-top: 1px dashed var(--line); padding-top: 8px; margin-top: 4px; } .times b { color: var(--ink); }
+  .stamp { display: inline-block; font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .1em; border: 1.5px solid currentColor; border-radius: 4px; padding: 1px 6px; margin-left: 8px; vertical-align: 3px; transform: rotate(-3deg); }
+  .mapcol { position: relative; }
+  #map { position: absolute; inset: 0; }
+  .legend { position: absolute; right: 20px; bottom: 30px; z-index: 500; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; font-size: 13px; box-shadow: 0 6px 20px rgba(60,50,20,.15); }
+  .legend h4 { font-family: Fraunces, serif; font-size: 15px; margin-bottom: 8px; } .legend div { display: flex; align-items: center; gap: 8px; margin: 4px 0; } .legend i { width: 22px; height: 5px; border-radius: 3px; }
+  .compass { position: absolute; left: 20px; top: 20px; z-index: 500; background: var(--card); border: 1px solid var(--line); border-radius: 50%; width: 56px; height: 56px; display: grid; place-items: center; font-family: Fraunces, serif; font-weight: 800; color: var(--rust); }
+  @media (max-width: 600px) {
+    body { overflow: auto; height: auto; } .app { display: flex; flex-direction: column-reverse; height: auto; }
+    .mapcol { height: 300px; } .legend { display: none; } .col { border: 0; }
+    header { padding: 16px; } h1 { font-size: 24px; margin-top: 10px; } .list { overflow: visible; padding: 12px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="col">
+    <header>
+      <div class="brand" id="brand"></div>
+      <h1>Twelve climbs &amp; flats near Midtown. <em>Three are within reach.</em></h1>
+      <p class="sub">Your pace curve, adjusted for every metre of up and down.</p>
+      <div class="ctrl"><span class="on">KOM</span><span>QOM</span><span>Radius 0.93 mi</span><span>Up to 125%</span><span>Edit PBs</span></div>
+    </header>
+    <div class="list" id="list"></div>
+  </div>
+  <div class="mapcol"><div id="map"></div><div class="compass">N</div>
+    <div class="legend"><h4>Within reach?</h4><div><i style="background:#2f5d3a"></i>Yes, today</div><div><i style="background:#7a9a3a"></i>A good day</div><div><i style="background:#c99a2e"></i>Needs training</div><div><i style="background:#b4512b"></i>Long shot</div></div>
+  </div>
+</div>
+<script type="module">
+  import { SEGMENTS, fmtTime, fmtDist, fmtGap, pct, colorFor, verdict, logoMark, wordmark, makeMap, routeSvg } from './mock.js';
+  const pal = ['#2f5d3a', '#7a9a3a', '#c99a2e', '#b4512b'];
+  document.getElementById('brand').innerHTML = logoMark({ ring: '#b4512b', ink: '#2b2a24', size: 28 }) + wordmark({ ink: '#2b2a24', accent: '#b4512b', font: 'Fraunces', size: 20 });
+  document.getElementById('list').innerHTML = SEGMENTS.map((s) => {
+    const c = colorFor(s, pal);
+    return `<div class="card">
+      <div class="thumb">${routeSvg(s, { w: 84, h: 68, color: c, bg: '#efe8d8', width: 3 })}</div>
+      <div><h3>${s.name}${s.open || s.held || s.pool ? `<span class="stamp" style="color:${s.pool ? '#6f6a5c' : c}">${s.open ? 'Unclaimed' : s.held ? 'Yours' : 'Not run yet'}</span>` : ''}</h3></div>
+      <div class="grade"><b style="color:${c}">${s.open ? '—' : pct(s.ratio)}</b><small>${verdict(s)}</small></div>
+      <div class="m">${fmtDist(s.distance)} · ${s.avgGrade.toFixed(1)}% average · ${Math.round(s.elevGain * 3.28)} ft of climbing</div>
+      <div class="times"><span>Record <b>${s.open ? 'none yet' : fmtTime(s.kom)}</b></span><span>You, predicted <b>${fmtTime(s.predicted)}</b></span>${s.gap != null ? `<span>Gap <b>${fmtGap(s.gap)}</b></span>` : ''}${s.pr ? `<span>Your best <b>${fmtTime(s.pr)}</b></span>` : ''}</div>
+    </div>`;
+  }).join('');
+  makeMap(document.getElementById('map'), { tiles: 'topo', palette: pal, weight: 5, halo: '#fbf8f1', ring: { color: '#b4512b', fillOpacity: 0.05, dash: '1 7', weight: 3 }, padding: [40, 40], mPadTL: [10, 10], mPadBR: [10, 10] });
+</script>
+</body>
+</html>

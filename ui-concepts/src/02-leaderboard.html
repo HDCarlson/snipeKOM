@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>02 Leaderboard: clean sports table</title>
+<meta name="description" content="Bright, data-first sports app: a slim map banner, then a proper ranked table with big rank numbers, KOM vs your predicted time, and a difficulty bar. Navy + electric blue, logo orange for calls to action.">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #0f172a; --ink2: #475569; --line: #e2e8f0; --bg: #f8fafc; --blue: #2563eb; --orange: #ff6a1f; --green: #059669; --amber: #d97706; --red: #dc2626; }
+  * { box-sizing: border-box; margin: 0; }
+  body { font-family: Inter, sans-serif; color: var(--ink); background: var(--bg); }
+  nav { height: 60px; display: flex; align-items: center; gap: 28px; padding: 0 28px; background: #fff; border-bottom: 1px solid var(--line); }
+  nav a { font-size: 14px; color: var(--ink2); text-decoration: none; font-weight: 500; } nav a.on { color: var(--ink); font-weight: 700; box-shadow: inset 0 -2px 0 var(--orange); padding: 20px 0; }
+  .brand { display: flex; align-items: center; gap: 8px; margin-right: 12px; }
+  .grow { flex: 1; }
+  .avatar { width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(135deg, #2563eb, #7c3aed); }
+  .wrap { display: grid; grid-template-columns: 280px 1fr; gap: 24px; padding: 24px 28px; max-width: 1440px; }
+  .side { display: flex; flex-direction: column; gap: 16px; }
+  .box { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+  .box h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--ink2); margin-bottom: 12px; }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; background: var(--bg); border-radius: 8px; padding: 3px; }
+  .seg span { text-align: center; padding: 7px; font-weight: 600; font-size: 14px; border-radius: 6px; color: var(--ink2); } .seg .on { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  .slider { height: 6px; background: var(--line); border-radius: 3px; position: relative; margin: 14px 0 6px; } .slider i { position: absolute; left: 0; top: 0; bottom: 0; width: 30%; background: var(--blue); border-radius: 3px; } .slider u { position: absolute; left: 30%; top: -6px; width: 18px; height: 18px; margin-left: -9px; background: #fff; border: 2px solid var(--blue); border-radius: 50%; }
+  .row { display: flex; justify-content: space-between; font-size: 13px; color: var(--ink2); }
+  .pb { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px dashed var(--line); font-size: 14px; } .pb:last-child { border: 0; } .pb b { font-variant-numeric: tabular-nums; }
+  .cta { display: block; text-align: center; background: var(--orange); color: #fff; font-weight: 700; padding: 12px; border-radius: 10px; }
+  .main { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  #map { height: 260px; border-radius: 12px; border: 1px solid var(--line); }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+  .kpi { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; } .kpi small { color: var(--ink2); font-size: 12px; font-weight: 500; } .kpi b { display: block; font-size: 26px; font-weight: 800; margin-top: 2px; } .kpi b.g { color: var(--green); }
+  table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; font-size: 14px; }
+  th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--ink2); padding: 12px 14px; background: #f1f5f9; font-weight: 600; }
+  td { padding: 12px 14px; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+  td.rk { font-size: 22px; font-weight: 800; color: #cbd5e1; width: 56px; } tr:nth-child(-n+4) td.rk { color: var(--ink); }
+  .nm { font-weight: 700; } .tag { display: inline-block; margin-left: 6px; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: #eff6ff; color: var(--blue); vertical-align: 1px; } .tag.g { background: #ecfdf5; color: var(--green); } .tag.o { background: #fff7ed; color: #c2410c; }
+  .bar { width: 120px; height: 8px; background: #f1f5f9; border-radius: 4px; overflow: hidden; } .bar i { display: block; height: 100%; border-radius: 4px; }
+  .gap { font-weight: 700; } .neg { color: var(--green); } .pos { color: var(--red); }
+  @media (max-width: 600px) {
+    nav { padding: 0 16px; } nav a { display: none; }
+    .wrap { grid-template-columns: 1fr; padding: 12px; gap: 12px; } .side { display: none; }
+    #map { height: 200px; } .kpis { grid-template-columns: repeat(2, 1fr); gap: 8px; } .kpi b { font-size: 20px; }
+    th:nth-child(n+3):not(:last-child), td:nth-child(n+3):not(:last-child) { display: none; } td.rk { width: 36px; font-size: 18px; } td, th { padding: 10px 8px; }
+  }
+</style>
+</head>
+<body>
+<nav>
+  <span class="brand" id="brand"></span>
+  <a class="on" href="#">Find segments</a><a href="#">My PBs</a><a href="#">Settings</a>
+  <span class="grow"></span><span class="avatar"></span>
+</nav>
+<div class="wrap">
+  <div class="side">
+    <div class="box"><h3>Record to beat</h3><div class="seg"><span class="on">KOM</span><span>QOM</span></div></div>
+    <div class="box"><h3>Search area</h3><div class="row"><span>Midtown, Atlanta</span><b>0.93 mi</b></div><div class="slider"><i></i><u></u></div><div class="row"><span>0.1 mi</span><span>3.1 mi</span></div></div>
+    <div class="box"><h3>Show up to</h3><div class="row"><span>% of the record</span><b>120%</b></div><div class="slider"><i style="width:55%"></i><u style="left:55%"></u></div></div>
+    <div class="box" id="pbs"><h3>Your PBs</h3></div>
+    <a class="cta">Search this area</a>
+  </div>
+  <div class="main">
+    <div id="map"></div>
+    <div class="kpis" id="kpis"></div>
+    <table><thead><tr><th>#</th><th>Segment</th><th>Distance</th><th>Grade</th><th>KOM</th><th>You</th><th>Difficulty</th><th>Gap</th></tr></thead><tbody id="rows"></tbody></table>
+  </div>
+</div>
+<script type="module">
+  import { SEGMENTS, PBS, STATS, fmtTime, fmtDist, fmtGap, colorFor, logoMark, wordmark, makeMap } from './mock.js';
+  const pal = ['#059669', '#65a30d', '#d97706', '#dc2626'];
+  document.getElementById('brand').innerHTML = logoMark({ size: 28 }) + wordmark({ font: 'Inter', size: 20 });
+  document.getElementById('pbs').innerHTML += PBS.map((p) => `<div class="pb"><span>${p.name}</span><b>${fmtTime(p.time)}</b></div>`).join('');
+  document.getElementById('kpis').innerHTML = [['Segments found', STATS.found], ['Gettable now', STATS.gettable, 'g'], ['Within 10%', SEGMENTS.filter((s) => s.ratio <= 1.1).length], ['You already hold', STATS.held]]
+    .map(([k, v, c]) => `<div class="kpi"><small>${k}</small><b class="${c ?? ''}">${v}</b></div>`).join('');
+  document.getElementById('rows').innerHTML = SEGMENTS.map((s, i) => `<tr>
+    <td class="rk">${i + 1}</td>
+    <td><span class="nm">${s.name}</span>${s.open ? '<span class="tag g">No KOM yet</span>' : ''}${s.held ? '<span class="tag o">Yours</span>' : ''}${s.pool ? '<span class="tag">Not run yet</span>' : ''}</td>
+    <td>${fmtDist(s.distance)}</td><td>${s.avgGrade.toFixed(1)}%</td>
+    <td>${s.open ? '—' : fmtTime(s.kom)}</td><td><b>${fmtTime(s.predicted)}</b></td>
+    <td><div class="bar"><i style="width:${s.open ? 8 : Math.min(100, (s.ratio - 0.85) / 0.5 * 100)}%;background:${colorFor(s, pal)}"></i></div></td>
+    <td class="gap ${s.gap != null && s.gap <= 0 ? 'neg' : 'pos'}">${s.open ? '—' : fmtGap(s.gap)}</td></tr>`).join('');
+  makeMap(document.getElementById('map'), { tiles: 'light', palette: pal, weight: 4, ring: { color: '#2563eb', fillOpacity: 0.05 }, startDots: true, padding: [10, 10], mPadTL: [10, 10], mPadBR: [10, 10] });
+</script>
+</body>
+</html>

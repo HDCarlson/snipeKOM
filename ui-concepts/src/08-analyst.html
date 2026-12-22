@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>08 Analyst: chart-led dashboard</title>
+<meta name="description" content="For the data nerd: map on the left, and a chart of every segment (distance across, % of the KOM up) with the 100% line marked, so the gettable ones sit visibly below the line. Deep navy, cyan and coral, tabular numbers.">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #0d1424; --p: #131c30; --p2: #1a2540; --line: #24314f; --ink: #e6ecf7; --ink2: #8796b5; --cy: #22d3ee; --co: #fb7185; --or: #ff6a1f; }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--bg); color: var(--ink); font-family: 'IBM Plex Sans', sans-serif; height: 100vh; overflow: hidden; }
+  .app { display: grid; grid-template-columns: 64px 1fr 1fr; height: 100vh; }
+  .rail { background: var(--p); border-right: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; padding: 14px 0; gap: 18px; }
+  .rail i { width: 36px; height: 36px; border-radius: 10px; background: var(--p2); display: block; } .rail i.on { background: rgba(34,211,238,.15); box-shadow: inset 0 0 0 1px var(--cy); }
+  .mapc { position: relative; border-right: 1px solid var(--line); }
+  #map { position: absolute; inset: 0; }
+  .mtop { position: absolute; top: 14px; left: 14px; right: 14px; z-index: 500; display: flex; gap: 8px; }
+  .mtop span { background: rgba(19,28,48,.92); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font-size: 13px; } .mtop b { color: var(--cy); }
+  .dash { padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+  .hd { display: flex; align-items: baseline; justify-content: space-between; } .hd h1 { font-size: 20px; font-weight: 600; } .hd > span { color: var(--ink2); font-size: 13px; }
+  .kp { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .kp div { background: var(--p); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; } .kp small { color: var(--ink2); font-size: 12px; } .kp b { display: block; font-family: 'IBM Plex Mono'; font-size: 22px; margin-top: 2px; }
+  .chart { background: var(--p); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px 6px; }
+  .chart h2, .tbl h2 { font-size: 13px; font-weight: 600; color: var(--ink2); margin-bottom: 6px; }
+  .tbl { background: var(--p); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; flex: 1; min-height: 0; overflow: hidden; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; } th { text-align: left; color: var(--ink2); font-weight: 500; padding: 6px 4px; border-bottom: 1px solid var(--line); } td { padding: 7px 4px; border-bottom: 1px solid var(--line); font-family: 'IBM Plex Mono'; font-size: 12.5px; } td:first-child { font-family: 'IBM Plex Sans'; font-weight: 500; font-size: 13px; }
+  .sw { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; }
+  .leaflet-container { background: #0d1424; }
+  @media (max-width: 600px) {
+    body { overflow: auto; height: auto; } .app { display: block; height: auto; } .rail { display: none; }
+    .mapc { height: 260px; } .mtop span:nth-child(n+3) { display: none; } .dash { padding: 14px; } .kp { grid-template-columns: repeat(2, 1fr); }
+    th:nth-child(3), td:nth-child(3), th:nth-child(4), td:nth-child(4) { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="rail"><span id="mark"></span><i class="on"></i><i></i><i></i></div>
+  <div class="mapc"><div id="map"></div><div class="mtop"><span>Midtown · <b>0.93 mi</b></span><span>Target <b>KOM</b></span><span>PB window <b>all time</b></span></div></div>
+  <div class="dash">
+    <div class="hd"><h1 id="wm"></h1><span>12 segments · updated now</span></div>
+    <div class="kp" id="kp"></div>
+    <div class="chart"><h2>Every segment: how close you are, by distance</h2><svg id="chart" viewBox="0 0 620 250" width="100%"></svg></div>
+    <div class="tbl"><h2>Ranked</h2><table><thead><tr><th>Segment</th><th>% KOM</th><th>Dist</th><th>Grade</th><th>You</th><th>KOM</th><th>Gap</th></tr></thead><tbody id="rows"></tbody></table></div>
+  </div>
+</div>
+<script type="module">
+  import { SEGMENTS, STATS, fmtTime, fmtGap, pct, colorFor, logoMark, wordmark, makeMap } from './mock.js';
+  const pal = ['#22d3ee', '#a5b4fc', '#fbbf24', '#fb7185'];
+  document.getElementById('mark').innerHTML = logoMark({ ink: '#e6ecf7', size: 34 });
+  document.getElementById('wm').innerHTML = wordmark({ ink: '#e6ecf7', font: "'IBM Plex Sans'", weight: 700, size: 20 });
+  document.getElementById('kp').innerHTML = [['Found', STATS.found], ['Gettable', STATS.gettable], ['Median', (() => { const r = SEGMENTS.filter((s) => !s.open).map((s) => s.ratio).sort((a, b) => a - b); const m = r.length >> 1; return pct(r.length % 2 ? r[m] : (r[m - 1] + r[m]) / 2); })()], ['Best gap', fmtGap(Math.min(...SEGMENTS.filter((s) => s.gap != null).map((s) => s.gap)))]].map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('');
+  // chart: x = distance (0–3.2 km, log-ish), y = ratio (0.85–1.35)
+  const W = 620, H = 250, L0 = 44, R0 = 12, T0 = 10, B0 = 34;
+  const x = (d) => L0 + (Math.log(d / 250) / Math.log(3500 / 250)) * (W - L0 - R0);
+  const y = (r) => T0 + (1 - (r - 0.85) / 0.5) * (H - T0 - B0);
+  let g = '';
+  for (const r of [0.9, 1, 1.1, 1.2, 1.3]) g += `<line x1="${L0}" x2="${W - R0}" y1="${y(r)}" y2="${y(r)}" stroke="${r === 1 ? '#22d3ee' : '#24314f'}" stroke-width="${r === 1 ? 1.5 : 1}" ${r === 1 ? 'stroke-dasharray="5 4"' : ''}/><text x="${L0 - 8}" y="${y(r) + 4}" fill="#8796b5" font-size="11" text-anchor="end">${Math.round(r * 100)}%</text>`;
+  g += `<rect x="${L0}" y="${y(1)}" width="${W - L0 - R0}" height="${y(0.85) - y(1)}" fill="#22d3ee" opacity=".06"/><text x="${W - R0 - 8}" y="${y(0.85) - 8}" fill="#22d3ee" font-size="11" text-anchor="end">gettable zone: under 100% of the KOM</text>`;
+  for (const d of [400, 800, 1609, 3200]) g += `<text x="${x(d)}" y="${H - 12}" fill="#8796b5" font-size="11" text-anchor="middle">${(d / 1609.344).toFixed(d < 1000 ? 2 : 1)} mi</text>`;
+  for (const s of SEGMENTS) {
+    const r = s.open ? 0.88 : s.ratio, c = colorFor(s, pal);
+    g += `<circle cx="${x(s.distance)}" cy="${y(r)}" r="${5 + s.avgGrade * 0.6}" fill="${c}" opacity=".9" stroke="#0d1424" stroke-width="2"/>`;
+    if (s.ratio <= 1.0 || s.ratio > 1.2) g += `<text x="${x(s.distance) + 10}" y="${y(r) + 4}" fill="#e6ecf7" font-size="11">${s.name}</text>`;
+  }
+  document.getElementById('chart').innerHTML = g;
+  document.getElementById('rows').innerHTML = SEGMENTS.map((s) => `<tr><td><span class="sw" style="background:${colorFor(s, pal)}"></span>${s.name}</td><td>${s.open ? 'open' : pct(s.ratio)}</td><td>${(s.distance / 1609.344).toFixed(2)}</td><td>${s.avgGrade.toFixed(1)}%</td><td>${fmtTime(s.predicted)}</td><td>${s.open ? '—' : fmtTime(s.kom)}</td><td>${fmtGap(s.gap)}</td></tr>`).join('');
+  makeMap(document.getElementById('map'), { tiles: 'dark', palette: pal, weight: 4, ring: { color: '#22d3ee', fillOpacity: 0.04, weight: 1.5 }, extraRings: [750], startDots: true, padTL: [20, 70], padBR: [20, 20], mPadTL: [10, 50], mPadBR: [10, 10] });
+</script>
+</body>
+</html>

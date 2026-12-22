@@ -1,0 +1,6 @@
+{
+  "name": "snipekom-api",
+  "private": true,
+  "type": "module",
+  "description": "Lambda API for snipeKOM. No runtime dependencies: the AWS SDK v3 ships with the Lambda Node.js runtime."
+}

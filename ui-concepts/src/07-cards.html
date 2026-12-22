@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>07 Cards: visual collection</title>
+<meta name="description" content="Browse segments like a collection: a short map hero, then a grid of cards, each with the route shape, elevation strip and a YOU vs KOM bar. Soft lavender-grey, violet accents, logo orange kept for the brand.">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #f3f2f8; --card: #fff; --ink: #1e1b2e; --ink2: #6e6a85; --vi: #6d28d9; --vi2: #ede9fe; --or: #ff6a1f; --line: #e7e4f0; }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--bg); font-family: Outfit, sans-serif; color: var(--ink); }
+  header { display: flex; align-items: center; gap: 16px; padding: 16px 32px; }
+  .brand { display: flex; align-items: center; gap: 8px; }
+  .search { flex: 1; max-width: 520px; margin-left: 24px; background: #fff; border-radius: 14px; padding: 11px 16px; color: var(--ink2); font-size: 15px; box-shadow: 0 1px 3px rgba(30,27,46,.08); display: flex; justify-content: space-between; } .search b { color: var(--ink); font-weight: 600; }
+  .grow { flex: 1; }
+  .tog { background: #fff; border-radius: 12px; padding: 4px; display: flex; box-shadow: 0 1px 3px rgba(30,27,46,.08); } .tog span { padding: 7px 14px; border-radius: 9px; font-weight: 600; font-size: 14px; color: var(--ink2); } .tog .on { background: var(--vi); color: #fff; }
+  .hero { margin: 0 32px; height: 230px; border-radius: 22px; overflow: hidden; position: relative; box-shadow: 0 10px 30px rgba(30,27,46,.12); }
+  #map { position: absolute; inset: 0; }
+  .hero .over { position: absolute; left: 22px; bottom: 20px; z-index: 500; background: rgba(255,255,255,.92); border-radius: 16px; padding: 14px 18px; }
+  .over h1 { font-size: 26px; font-weight: 800; letter-spacing: -.5px; } .over p { color: var(--ink2); font-size: 14px; }
+  .filters { display: flex; gap: 8px; padding: 18px 32px 6px; align-items: center; }
+  .filters span { padding: 8px 14px; background: #fff; border-radius: 999px; font-size: 14px; font-weight: 500; border: 1px solid var(--line); } .filters .on { background: var(--vi2); color: var(--vi); border-color: #ddd6fe; }
+  .filters .sort { margin-left: auto; color: var(--ink2); background: none; border: 0; }
+  .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; padding: 12px 32px 32px; }
+  .card { background: var(--card); border-radius: 20px; padding: 14px; box-shadow: 0 1px 3px rgba(30,27,46,.06); display: flex; flex-direction: column; gap: 10px; position: relative; }
+  .art { height: 110px; border-radius: 14px; display: grid; place-items: center; position: relative; overflow: hidden; }
+  .art > svg:first-child { max-width: 100%; height: auto; }
+  .art .rank { position: absolute; top: 8px; left: 10px; font-weight: 800; font-size: 13px; background: rgba(255,255,255,.85); border-radius: 8px; padding: 2px 8px; }
+  .art .pill { position: absolute; top: 8px; right: 8px; font-weight: 700; font-size: 11.5px; border-radius: 8px; padding: 3px 8px; color: #fff; }
+  .art svg.el { position: absolute; left: 0; right: 0; bottom: 0; }
+  .card h3 { font-size: 17px; font-weight: 700; } .card .m { color: var(--ink2); font-size: 13px; }
+  .vs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } .vs div { background: var(--bg); border-radius: 10px; padding: 7px 10px; } .vs small { font-size: 11px; color: var(--ink2); font-weight: 500; } .vs b { display: block; font-size: 18px; }
+  .bar { height: 8px; border-radius: 4px; background: var(--bg); position: relative; } .bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; } .bar u { position: absolute; left: 66.6%; top: -3px; bottom: -3px; width: 2px; background: var(--ink); }
+  .foot { display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; } .foot a { color: var(--vi); text-decoration: none; }
+  @media (max-width: 600px) {
+    header { padding: 12px 14px; flex-wrap: wrap; } .search { order: 3; margin: 0; max-width: none; flex-basis: 100%; } .tog { display: none; }
+    .hero { margin: 0 14px; height: 200px; } .over h1 { font-size: 20px; } .filters { padding: 14px; overflow: hidden; } .filters span { white-space: nowrap; } .filters .sort { display: none; }
+    .grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding: 4px 14px 20px; gap: 10px; } .art { height: 86px; } .card { padding: 10px; border-radius: 16px; } .card h3 { font-size: 15px; } .vs b { font-size: 15px; }
+  }
+</style>
+</head>
+<body>
+<header><span class="brand" id="brand"></span><div class="search"><span>◉ <b>Midtown, Atlanta</b> · 0.93 mi</span><span>⌕</span></div><span class="grow"></span><div class="tog"><span class="on">KOM</span><span>QOM</span></div></header>
+<div class="hero"><div id="map"></div><div class="over"><h1>12 segments · 3 for the taking</h1><p>Based on your 400m–10K PBs, hills included</p></div></div>
+<div class="filters"><span class="on">All</span><span>Gettable</span><span>Close (≤110%)</span><span>Hills</span><span>Not run yet</span><span class="sort">Sort: easiest first ▾</span></div>
+<div class="grid" id="grid"></div>
+<script type="module">
+  import { SEGMENTS, fmtTime, fmtDist, fmtGap, pct, colorFor, verdict, logoMark, wordmark, makeMap, routeSvg, profilePath } from './mock.js';
+  const pal = ['#10b981', '#84cc16', '#f59e0b', '#f43f5e'];
+  const tint = { '#10b981': '#ecfdf5', '#84cc16': '#f7fee7', '#f59e0b': '#fffbeb', '#f43f5e': '#fff1f2' };
+  document.getElementById('brand').innerHTML = logoMark({ size: 30 }) + wordmark({ ink: '#1e1b2e', font: 'Outfit', size: 22 });
+  document.getElementById('grid').innerHTML = SEGMENTS.map((s, i) => {
+    const c = colorFor(s, pal), pp = profilePath(s, 300, 26);
+    return `<div class="card">
+      <div class="art" style="background:${tint[c]}">${routeSvg(s, { w: 200, h: 90, color: c, width: 4, pad: 14 })}
+        <svg class="el" viewBox="0 0 300 26" width="100%" height="26" preserveAspectRatio="none"><path d="${pp.area}" fill="${c}" opacity=".18"/></svg>
+        <span class="rank">#${i + 1}</span><span class="pill" style="background:${s.pool ? '#6e6a85' : c}">${s.pool ? 'Not run yet' : verdict(s)}</span></div>
+      <div><h3>${s.name}</h3><div class="m">${fmtDist(s.distance)} · ${s.avgGrade.toFixed(1)}% · ↑${Math.round(s.elevGain * 3.28)} ft</div></div>
+      <div class="vs"><div><small>You</small><b>${fmtTime(s.predicted)}</b></div><div><small>${s.open ? 'KOM' : 'KOM'}</small><b>${s.open ? '—' : fmtTime(s.kom)}</b></div></div>
+      <div class="bar"><i style="width:${s.open ? 30 : Math.min(100, (s.ratio / 1.5) * 100)}%;background:${c}"></i><u></u></div>
+      <div class="foot"><span style="color:${c}">${s.open ? 'Unclaimed' : `${pct(s.ratio)} · ${fmtGap(s.gap)}`}</span><a>Strava ↗</a></div>
+    </div>`;
+  }).join('');
+  makeMap(document.getElementById('map'), { tiles: 'street', palette: pal, weight: 4, halo: '#ffffff', ring: { color: '#6d28d9', fillOpacity: 0.06 }, padTL: [380, 20], padBR: [20, 20], mPadTL: [10, 10], mPadBR: [10, 60] });
+</script>
+</body>
+</html>
